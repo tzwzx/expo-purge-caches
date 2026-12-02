@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CLI that safely purges Expo / React Native build caches
 #
-# Default: project-local caches + Metro/bunx temp caches + Watchman
+# Default: project-local caches and native build outputs + Metro/bunx temp caches + Watchman
 # --deep : also purges machine-wide shared caches (Xcode / Simulator / CocoaPods / Gradle / SwiftPM)
 #
 # Note: must stay compatible with the bash 3.2 that ships with macOS
@@ -10,7 +10,7 @@
 set -euo pipefail
 shopt -s nullglob
 
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 DEEP=false
 DRY_RUN=false
@@ -90,16 +90,21 @@ confirm() {
   [[ "$reply" =~ ^[Yy]$ ]]
 }
 
-# Remove paths (silently skips ones that don't exist; print-only in dry-run mode)
+# Remove paths (silently skips ones that don't exist; print-only in dry-run mode).
+# A failed removal is reported but does not stop the rest of the purge;
+# the script exits non-zero at the end instead.
+FAILED_COUNT=0
 remove() {
   local path
   for path in "$@"; do
-    [ -e "$path" ] || continue
+    [ -e "$path" ] || [ -L "$path" ] || continue
     if $DRY_RUN; then
       echo "  ${CYAN}[dry-run]${RESET} would remove: ${DIM}$path${RESET}"
-    else
-      rm -rf "$path"
+    elif rm -rf "$path"; then
       echo "  ${GREEN}✓${RESET} removed: ${DIM}$path${RESET}"
+    else
+      echo "  ${RED}✗ failed to remove: $path${RESET}" >&2
+      FAILED_COUNT=$((FAILED_COUNT + 1))
     fi
   done
 }
@@ -118,17 +123,50 @@ run_cmd() {
   fi
 }
 
+in_git_repo() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1
+}
+
+# True when git tracks at least one file under the path (false outside a git repo)
+is_git_tracked() {
+  in_git_repo && [ -n "$(git ls-files -- "$1" | head -n 1)" ]
+}
+
+# Remove the build outputs inside a native directory that is kept.
+# These are always generated (pod install / xcodebuild / Gradle / CMake), so they
+# are safe to remove even when the directory itself holds hand-written code.
+# Any of them that git tracks is still left alone.
+purge_native_build_outputs() {
+  local dir="$1" path
+  case "$dir" in
+    ios) set -- ios/Pods ios/build ;;
+    android) set -- android/build android/app/build android/.gradle android/.cxx android/app/.cxx ;;
+    *) return 0 ;;
+  esac
+  for path in "$@"; do
+    [ -e "$path" ] || continue
+    if is_git_tracked "$path"; then
+      warn "skipped $path/ (tracked by git)."
+      continue
+    fi
+    remove "$path"
+  done
+}
+
 # Safely delete a native directory (ios / android).
-# Skips it when tracked by git, since hand-written native code could be lost;
-# when not in a git repo (so it can't be verified automatically), asks for confirmation
+# When git tracks it, hand-written native code could be lost, so only its build
+# outputs are removed. When not in a git repo (so it can't be verified
+# automatically), asks for confirmation and falls back to the build outputs.
 purge_native_dir() {
   local dir="$1"
   [ -d "$dir" ] || return 0
 
-  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    if [ -n "$(git ls-files "$dir" | head -n 1)" ]; then
+  if in_git_repo; then
+    if is_git_tracked "$dir"; then
       warn "skipped $dir/ (tracked by git - it may contain hand-written native code)."
-      echo "    ${DIM}If it is safe to regenerate with 'npx expo prebuild --clean', delete it manually.${RESET}"
+      echo "    ${DIM}Removing only its build outputs. If the whole directory is safe to regenerate"
+      echo "    with 'npx expo prebuild --clean', delete it manually.${RESET}"
+      purge_native_build_outputs "$dir"
       return 0
     fi
     remove "$dir"
@@ -136,7 +174,8 @@ purge_native_dir() {
     if confirm "  Delete $dir/? (not a git repo, so it cannot be verified as regenerable)"; then
       remove "$dir"
     else
-      warn "skipped $dir/"
+      warn "skipped $dir/ (removing only its build outputs)."
+      purge_native_build_outputs "$dir"
     fi
   fi
 }
@@ -169,6 +208,13 @@ purge_native_dir ios
 purge_native_dir android
 remove .expo .gradle node_modules/.cache
 
+# Gradle writes each native library's build into the library's own folder in
+# node_modules, so 'prebuild --clean' does not touch it. Stale CMake state in
+# .cxx (e.g. after upgrading react-native-reanimated) is a common build breaker.
+section "Removing native build outputs of libraries in node_modules..."
+remove node_modules/*/android/build node_modules/*/android/.cxx \
+       node_modules/@*/*/android/build node_modules/@*/*/android/.cxx
+
 # Metro and bunx use Node's os.tmpdir() ($TMPDIR on macOS), not /tmp.
 # metro-* covers metro-cache and metro-file-map-*; haste-map-* is the old file map.
 # bunx-<uid>-<pkg>@<ver> is bunx's extract dir. If macOS cleans files under
@@ -198,7 +244,12 @@ if $DEEP; then
   remove ~/Library/Caches/org.swift.swiftpm
 
   section "Removing Gradle cache..."
-  remove ~/.gradle/caches
+  remove "${GRADLE_USER_HOME:-$HOME/.gradle}/caches"
+fi
+
+if [ "$FAILED_COUNT" -gt 0 ]; then
+  die "$FAILED_COUNT path(s) could not be removed (see above)." \
+      "Close Xcode / Android Studio / running builds, then run this command again."
 fi
 
 if $DRY_RUN; then

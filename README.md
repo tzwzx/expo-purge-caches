@@ -36,10 +36,12 @@ Expo アプリ群で共有する、**ビルドキャッシュ一括削除スク�
 
 | 対象 | 中身 |
 | --- | --- |
-| `ios` / `android` | ネイティブプロジェクト。**git 管理下にない場合のみ**削除（下記の安全機構を参照） |
+| `ios` / `android` | ネイティブプロジェクト。**git 管理下にない場合のみ**丸ごと削除（下記の安全機構を参照） |
+| `ios/Pods`, `ios/build`, `android/build`, `android/app/build`, `android/.gradle`, `android/.cxx`, `android/app/.cxx` | `ios` / `android` を残すとき（git 管理下・確認で断ったとき）でも、中のビルド生成物は消す。git 管理下のものは消さない |
 | `.expo` | Expo のローカルキャッシュ / 一時設定 |
 | `.gradle` | プロジェクト単位の Gradle キャッシュ |
 | `node_modules/.cache` | Babel / Metro 等が残すキャッシュ（`node_modules` 全体は消さない） |
+| `node_modules/*/android/{build,.cxx}`, `node_modules/@*/*/android/{build,.cxx}` | ライブラリの Android ビルド生成物。Gradle はライブラリのビルドを node_modules 内に書くため、`prebuild --clean` では消えない。古い CMake の状態（`.cxx`）が残ると、reanimated などの更新後にビルドが壊れる |
 | `$TMPDIR/metro-*`, `$TMPDIR/haste-map-*` | Metro のキャッシュ。**`/tmp` ではなく `os.tmpdir()`**（macOS では `/var/folders/...`）に置かれる |
 | `$TMPDIR/bunx-[0-9]*` | bunx の一時展開（`bunx-<uid>-<pkg>@<ver>`）。中身が空でも `bun.lock` が残っていると再インストールしないため、Metro と同じ TMPDIR 掃除でまとめて消す。`~/.bun/install/cache` は触らない |
 | `watchman watch-del-all` | Watchman の監視状態をリセット（未インストールならスキップ） |
@@ -50,7 +52,7 @@ Expo アプリ群で共有する、**ビルドキャッシュ一括削除スク�
 
 `~/Library/Developer/Xcode/DerivedData` / `~/Library/Caches/com.apple.dt.Xcode` /
 `~/Library/Developer/CoreSimulator/Caches` / `pod cache clean --all` + `~/Library/Caches/CocoaPods` /
-`~/Library/Caches/org.swift.swiftpm` / `~/.gradle/caches`
+`~/Library/Caches/org.swift.swiftpm` / `$GRADLE_USER_HOME/caches`（未設定なら `~/.gradle/caches`）
 
 ### オプション
 
@@ -71,9 +73,11 @@ Expo アプリ群で共有する、**ビルドキャッシュ一括削除スク�
 - **`ios` / `android` の保護** — **git 管理下にない場合のみ**削除する
   （= Continuous Native Generation の生成物で `expo prebuild` で復元できる）。
   git 管理下＝手書きのネイティブコードがある可能性が高いので、削除せず警告してスキップする。
-  git リポジトリでない場合は確認を取る
+  git リポジトリでない場合は確認を取る。
+  残すときも中のビルド生成物（`ios/Pods` など）は消すが、git 管理下のものは消さない
 - **マシン全体のキャッシュは `--deep` の時だけ**触る
 - **ツール未インストールで落とさない** — Watchman / CocoaPods は無ければスキップ
+- **1か所の削除失敗で止めない** — 消せないパスがあっても残りの掃除は続け、最後に失敗を報告して終了コード 1 で終わる
 
 `package.json` の `"os": ["darwin", "linux"]` により Windows は対象外。
 Xcode / Simulator / CocoaPods 関連は macOS 以外ではスキップされる。
