@@ -34,7 +34,7 @@ read -r PROJ FAKE_TMP < <("$PATH_VERIFY/project")
 .cursor/skills/verify-expo-purge-caches/bin/doctor
 ```
 
-Read-only. Checks the script is executable, package name `@tzwzx/expo-purge-caches`, `--help` names `--deep` / `--dry-run` / `--yes`, and `--version` matches `package.json`.
+Read-only. Checks the script is executable, package name `@tzwzx/expo-purge-caches`, `--help` exits 0 and contains `Usage:`, `--deep`, `--dry-run`, `-y, --yes`, `--version`, and `-h, --help`, and `--version` matches `package.json`.
 
 ## Drive
 

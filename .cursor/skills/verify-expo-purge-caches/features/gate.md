@@ -28,7 +28,7 @@ Preconditions:
 
 ## Gotchas
 
-- The product does a line-based text match for `"expo"` or `"react-native"` followed by a colon, at any nesting depth. A README mention is not enough; a `devDependencies.expo` key or an `"expo": {…}` config block **does** match. `"expo-router":` does not.
+- The product does a line-based text match for `"expo"` or `"react-native"` followed by a colon (spaces or tabs before the colon are allowed, so `"expo" :` passes), at any nesting depth. A README mention is not enough; a `devDependencies.expo` key or an `"expo": {…}` config block **does** match. `"expo-router":` does not.
 - Argument parsing runs before the gate. `--help`, `-h` and `--version` exit `0`, and an unknown option exits `1` with `Unknown option:`, even in `$EMPTY` / `$OTHER`. Pass `-y --dry-run` (not a bogus flag) when you want the gate message.
-- `bin/cli` refuses this package repo as `--cwd`. Use `$EMPTY` / `$OTHER` under scratch, not `/Users/tazawa/Code`.
+- `bin/cli` refuses only this package repo's root as `--cwd`. Any other directory, including the repo's parent, is driven for real. Use `$EMPTY` / `$OTHER` under scratch.
 - Always pass `--dry-run` on these bullets so a harness bug cannot delete anything if the gate regresses.
