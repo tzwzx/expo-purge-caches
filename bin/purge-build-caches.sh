@@ -51,12 +51,16 @@ ${BOLD}Usage:${RESET} expo-purge-caches [options]
 
 Run from the root of your Expo / React Native project.
 
-By default only project-local caches, Metro/bunx temp caches, and Watchman
-watches are purged. Machine-wide caches are only touched with --deep.
+By default only project-local caches, native build outputs (ios/Pods,
+android/app/build, .cxx, and the Android builds of libraries in node_modules),
+Metro/bunx temp caches, and Watchman watches are purged. A git-tracked ios/ or
+android/ is kept; only its build outputs are removed. Machine-wide caches are
+only touched with --deep.
 
 ${BOLD}Options:${RESET}
   --deep       Also purge machine-wide caches shared across all projects
-               (Xcode DerivedData, iOS Simulator caches, CocoaPods, Gradle, SwiftPM)
+               (Xcode DerivedData, iOS Simulator caches, CocoaPods, Gradle, SwiftPM).
+               Asks for confirmation unless -y or --dry-run is given
   --dry-run    Show what would be deleted without deleting anything
   -y, --yes    Skip confirmation prompts
   --version    Show version
