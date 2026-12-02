@@ -4,7 +4,8 @@
 #   VERIFY_RUN_ID=<id> bin/cli --cwd DIR --tmp DIR --name STEM -- <args>
 # Refuses --deep unless --dry-run is also present.
 # Refuses a --tmp that is not under this run's scratch tree.
-# Always exits 0; read exit.txt.
+# Exits 0 after a drive (read exit.txt for the CLI's own code); exits 2 when it refuses.
+# HOME and GRADLE_USER_HOME pass through unchanged.
 
 set -euo pipefail
 
@@ -84,7 +85,7 @@ if [[ "$has_deep" -eq 1 && "$has_dry" -eq 0 ]]; then
 fi
 
 evidence="$(verify_evidence_dir "$name")"
-printf '%s\n' "TMPDIR=$tmp PATH=/usr/bin:/bin $CLI_SH $*" >"$evidence/argv.txt"
+printf '%s\n' "TMPDIR=$tmp PATH=/usr/bin:/bin NO_COLOR=1 GRADLE_USER_HOME=${GRADLE_USER_HOME:-<unset>} $CLI_SH $*" >"$evidence/argv.txt"
 printf '%s\n' "$cwd" >"$evidence/cwd.txt"
 printf '%s\n' "$tmp" >"$evidence/tmpdir.txt"
 

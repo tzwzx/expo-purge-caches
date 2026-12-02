@@ -29,5 +29,5 @@ H1 + one paragraph, then `Sub-features`, `How to get to it (user POV)`, `Driving
 
 - [Help and version](./help.md) covers `--help`, `-h`, `--version`, and an unknown option.
 - [Project gate](./gate.md) covers missing package.json and a non-Expo package.json.
-- [Local purge](./local.md) covers dry-run, live isolated delete, and git-tracked `ios/` skip.
+- [Local purge](./local.md) covers dry-run, live isolated delete, build outputs inside git-tracked `ios/` / `android/`, library build outputs in `node_modules`, failed-removal handling, and the non-git `ios/` / `android/` paths.
 - [Deep dry-run](./deep.md) covers `--deep --dry-run` listing machine paths without deleting them.

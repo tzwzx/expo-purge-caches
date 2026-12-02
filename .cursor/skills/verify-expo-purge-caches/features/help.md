@@ -26,10 +26,13 @@ Preconditions:
 - **Long help.** Run `"$PATH_VERIFY/cli" --cwd "$PROJ" --tmp "$FAKE_TMP" --name help-long -- --help`. `exit.txt` is `0`. `stdout.txt` contains `Usage:`, `--deep`, `--dry-run`, `-y, --yes`, `--version`, and `-h, --help`.
 - **Short help.** Run `"$PATH_VERIFY/cli" --cwd "$PROJ" --tmp "$FAKE_TMP" --name help-short -- -h`. Same strings. `exit.txt` is `0`.
 - **Version.** Run `"$PATH_VERIFY/cli" --cwd "$PROJ" --tmp "$FAKE_TMP" --name version -- --version`. `exit.txt` is `0`. `stdout.txt` is this repo's `package.json` `version` plus a newline.
-- **Unknown.** Run `"$PATH_VERIFY/cli" --cwd "$PROJ" --tmp "$FAKE_TMP" --name help-unknown -- --bogus`. `exit.txt` is `1`. `stderr.txt` contains `Unknown option: --bogus`.
+- **Unknown.** Run `"$PATH_VERIFY/cli" --cwd "$PROJ" --tmp "$FAKE_TMP" --name help-unknown -- --bogus`. `exit.txt` is `1`. `stderr.txt` contains `Unknown option: --bogus`. `stdout.txt` is empty (the usage goes to stderr too).
 - **Proof.** Keep the transcripts. Cleanup must not delete them.
 
 ## Gotchas
+
+- `--version` prints the `VERSION` literal in `bin/purge-build-caches.sh`, not a value read from `package.json`. A release that bumps only one of them is caught by `bin/doctor`, so a doctor failure there is a product bump miss, not harness drift.
+- Arguments are handled left to right and the first exiting one wins: `--help --bogus` exits `0`, `--bogus --help` exits `1`.
 
 - `--help` still requires a valid `--tmp` under scratch because `bin/cli` isolates every drive. That is harness policy, not a product requirement.
 - Do not treat `-h` as coverage for `--help`.
